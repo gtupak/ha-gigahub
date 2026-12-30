@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME, Platform
+from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 
@@ -15,10 +15,13 @@ from .const import (
     CONF_FAST_INTERVAL,
     CONF_SLOW_INTERVAL,
     DEFAULT_FAST_INTERVAL,
+    DEFAULT_HOST,
     DEFAULT_SLOW_INTERVAL,
+    DEFAULT_USERNAME,
     DOMAIN,
 )
 from .coordinator import GigaHubFastCoordinator, GigaHubSlowCoordinator
+from .credentials import read_password
 from .speedtest import SpeedTestRunner
 
 PLATFORMS = [
@@ -43,7 +46,11 @@ type GigaHubConfigEntry = ConfigEntry[GigaHubRuntime]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: GigaHubConfigEntry) -> bool:
-    api = GigaHubApi(entry.data[CONF_HOST], entry.data[CONF_USERNAME], entry.data[CONF_PASSWORD])
+    try:
+        password = await hass.async_add_executor_job(read_password)
+    except OSError as err:
+        raise ConfigEntryNotReady("Check the Giga Hub password mount") from err
+    api = GigaHubApi(DEFAULT_HOST, DEFAULT_USERNAME, password)
     try:
         identity = await api.connect()
     except GigaHubAuthError as err:

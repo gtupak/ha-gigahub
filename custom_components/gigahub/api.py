@@ -11,7 +11,7 @@ from typing import Any
 from aiohttp import ClientError, ClientSession, ClientTimeout, CookieJar
 from sagemcom_api.client import SagemcomClient
 from sagemcom_api.const import DEFAULT_USER_AGENT
-from sagemcom_api.enums import EncryptionMethod
+from sagemcom_api.enums import ApiMode, EncryptionMethod
 from sagemcom_api.exceptions import (
     AccessRestrictionException,
     AuthenticationException,
@@ -94,7 +94,7 @@ class GigaHubApi:
             cookie_jar=CookieJar(unsafe=False),
         )
         self._client = SagemcomClient(
-            host, username, password, EncryptionMethod.SHA512, session=self._session
+            host, username, password, EncryptionMethod.SHA512, session=self._session, api_mode=ApiMode.LEGACY
         )
         self._lock = asyncio.Lock()
         self._logged_in = False

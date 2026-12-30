@@ -67,11 +67,12 @@ what the hub's own speed test says your line can do, and how well every Wi-Fi cl
 ## Install
 
 1. In Home Assistant, go to **Settings → Marketplace**, choose **Add from link**, and enter
-   `https://github.com/miskopisko/ha-gigahub`.
+   `https://github.com/gtupak/ha-gigahub`.
 2. Install **Bell Giga Hub**.
-3. Go to **Settings → Devices & services → Add integration → Bell Giga Hub** and enter the hub's
-   address (Bell's default is `192.168.2.1`), `admin`, and the admin password (printed on the hub's
-   label unless you changed it).
+3. Mount the admin password as a read-only file at `/run/secrets/gigahub/password` outside Home Assistant storage.
+4. Add **Bell Giga Hub** in Devices & services. This fork targets the 5690 at 192.168.2.1
+   using only the legacy API over HTTP. Use a trusted LAN. Reload after rotating the secret.
+   Install on a fresh entry. Remove any old entry containing a password before switching.
 
 ## Options
 
@@ -87,7 +88,7 @@ here. Leave the name empty to go back to the automatic name.
 
 | Option | Default | Notes |
 |---|---|---|
-| Traffic and fibre polling interval | 30 s | Speeds are averaged over this window. One small request. |
+| Traffic and fibre polling interval | 10 s | Speeds are averaged over this window. One small request. |
 | Device list polling interval | 300 s | The device list is the hub's heaviest request (a few hundred KB), so it's polled less often. |
 | Pause other traffic during speed tests | off | More accurate result; everything else on the network stalls for ~30 s. |
 

@@ -1,14 +1,14 @@
 {
   "domain": "gigahub",
   "name": "Bell Giga Hub",
-  "codeowners": ["@miskopisko"],
+  "codeowners": ["@gtupak"],
   "config_flow": true,
   "dependencies": [],
-  "documentation": "https://github.com/miskopisko/ha-gigahub",
+  "documentation": "https://github.com/gtupak/ha-gigahub",
   "integration_type": "device",
   "iot_class": "local_polling",
-  "issue_tracker": "https://github.com/miskopisko/ha-gigahub/issues",
+  "issue_tracker": "https://github.com/gtupak/ha-gigahub/issues",
   "loggers": ["sagemcom_api", "aiooui"],
-  "requirements": ["sagemcom_api==1.6.0", "aiooui>=0.1.9"],
-  "version": "0.8.1"
+  "requirements": ["sagemcom_api==1.6.0", "aiooui==0.1.11"],
+  "version": "0.8.1.post1"
 }

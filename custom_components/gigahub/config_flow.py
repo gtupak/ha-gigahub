@@ -7,7 +7,7 @@ from typing import Any
 
 import voluptuous as vol
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult, OptionsFlow
-from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME
+from homeassistant.const import CONF_HOST
 from homeassistant.core import callback
 from homeassistant.helpers import selector
 from homeassistant.helpers.device_registry import format_mac
@@ -26,14 +26,11 @@ from .const import (
     MIN_FAST_INTERVAL,
     MIN_SLOW_INTERVAL,
 )
-
-PASSWORD_SELECTOR = selector.TextSelector(
-    selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
-)
+from .credentials import read_password
 
 
-async def _validate(host: str, username: str, password: str) -> HubIdentity:
-    api = GigaHubApi(host, username, password)
+async def _validate(password: str) -> HubIdentity:
+    api = GigaHubApi(DEFAULT_HOST, DEFAULT_USERNAME, password)
     try:
         return await api.connect()
     finally:
@@ -44,53 +41,37 @@ class GigaHubConfigFlow(ConfigFlow, domain=DOMAIN):
     VERSION = 1
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        errors: dict[str, str] = {}
-        if user_input is not None:
-            try:
-                identity = await _validate(
-                    user_input[CONF_HOST], user_input[CONF_USERNAME], user_input[CONF_PASSWORD]
-                )
-            except GigaHubAuthError:
-                errors["base"] = "invalid_auth"
-            except GigaHubConnectionError:
-                errors["base"] = "cannot_connect"
-            else:
-                await self.async_set_unique_id(format_mac(identity.mac))
-                self._abort_if_unique_id_configured(updates={CONF_HOST: user_input[CONF_HOST]})
-                return self.async_create_entry(title="Giga Hub", data=user_input)
-
-        defaults = user_input or {}
-        schema = vol.Schema(
-            {
-                vol.Required(CONF_HOST, default=defaults.get(CONF_HOST, DEFAULT_HOST)): str,
-                vol.Required(CONF_USERNAME, default=defaults.get(CONF_USERNAME, DEFAULT_USERNAME)): str,
-                vol.Required(CONF_PASSWORD): PASSWORD_SELECTOR,
-            }
-        )
-        return self.async_show_form(step_id="user", data_schema=schema, errors=errors)
+        return await self._confirm("user", user_input)
 
     async def async_step_reauth(self, entry_data: Mapping[str, Any]) -> ConfigFlowResult:
         return await self.async_step_reauth_confirm()
 
     async def async_step_reauth_confirm(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        entry = self._get_reauth_entry()
+        return await self._confirm("reauth_confirm", user_input)
+
+    async def _confirm(self, step: str, user_input: dict[str, Any] | None) -> ConfigFlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:
             try:
-                await _validate(entry.data[CONF_HOST], entry.data[CONF_USERNAME], user_input[CONF_PASSWORD])
-            except GigaHubAuthError:
-                errors["base"] = "invalid_auth"
-            except GigaHubConnectionError:
-                errors["base"] = "cannot_connect"
+                password = await self.hass.async_add_executor_job(read_password)
+            except OSError:
+                errors["base"] = "missing_secret"
             else:
-                return self.async_update_reload_and_abort(
-                    entry, data_updates={CONF_PASSWORD: user_input[CONF_PASSWORD]}
-                )
-        return self.async_show_form(
-            step_id="reauth_confirm",
-            data_schema=vol.Schema({vol.Required(CONF_PASSWORD): PASSWORD_SELECTOR}),
-            errors=errors,
-        )
+                try:
+                    identity = await _validate(password)
+                except GigaHubAuthError:
+                    errors["base"] = "invalid_auth"
+                except GigaHubConnectionError:
+                    errors["base"] = "cannot_connect"
+                else:
+                    await self.async_set_unique_id(format_mac(identity.mac))
+                    data = {CONF_HOST: DEFAULT_HOST}
+                    if step == "reauth_confirm":
+                        self._abort_if_unique_id_mismatch()
+                        return self.async_update_reload_and_abort(self._get_reauth_entry(), data=data)
+                    self._abort_if_unique_id_configured()
+                    return self.async_create_entry(title="Giga Hub", data=data)
+        return self.async_show_form(step_id=step, data_schema=vol.Schema({}), errors=errors)
 
     @staticmethod
     @callback
